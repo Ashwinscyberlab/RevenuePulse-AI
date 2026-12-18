@@ -227,7 +227,10 @@ export class ProductService {
       return data;
     }
 
-    const idx = mockStore.products.findIndex((p) => p.id === id);
+    const idx = mockStore.products.findIndex(
+      (p) => p.id === id && p.business_id === businessId && !p.deleted_at
+    );
+    if (idx === -1) throw new AppError("Product not found", 404);
     mockStore.products[idx].stock_quantity = newStock;
     mockStore.products[idx].updated_at = new Date().toISOString();
 

@@ -26,6 +26,15 @@ export function errorMiddleware(
     return next(err);
   }
 
+  // Malformed JSON request body from express.json()
+  if (
+    err?.type === "entity.parse.failed" ||
+    (err instanceof SyntaxError && (err as any).status === 400 && "body" in err)
+  ) {
+    sendError(res, "Invalid JSON request body", 400, "INVALID_JSON");
+    return;
+  }
+
   // Zod validation error
   if (err instanceof ZodError || err?.name === "ZodError") {
     const issues = (err as ZodError).issues || [];

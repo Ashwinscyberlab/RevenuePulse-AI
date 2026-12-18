@@ -153,10 +153,13 @@ export class InvoiceService {
     const balanceDue = total;
 
     if (isSupabaseConfigured) {
-      const { data: numData } = await supabase.rpc("generate_next_invoice_number", {
+      const { data: numData, error: numErr } = await supabase.rpc("generate_next_invoice_number", {
         p_business_id: businessId,
       });
-      const invoiceNumber = numData || `INV-${Date.now().toString().slice(-5)}`;
+      if (numErr || !numData) {
+        throw new AppError(numErr?.message || "Failed to generate invoice number", 500);
+      }
+      const invoiceNumber = numData;
 
       const { data: newInv, error: invErr } = await supabase
         .from("invoices")
@@ -192,8 +195,13 @@ export class InvoiceService {
     }
 
     // Mock store
-    const count = mockStore.invoices.filter((i) => i.business_id === businessId).length + 1;
-    const invoiceNumber = `INV-${String(count).padStart(5, "0")}`;
+    const maxSeq = mockStore.invoices
+      .filter((i) => i.business_id === businessId)
+      .reduce((max, i) => {
+        const digits = String(i.invoice_number || "").replace(/\D/g, "");
+        return Math.max(max, digits ? parseInt(digits, 10) : 0);
+      }, 0);
+    const invoiceNumber = `INV-${String(maxSeq + 1).padStart(5, "0")}`;
     const newInvId = "inv-" + Date.now();
 
     const newInv = {
@@ -271,7 +279,7 @@ export class InvoiceService {
 
       if (payErr) throw new AppError(payErr.message, 500);
 
-      await supabase
+      const { error: invoiceUpdateError } = await supabase
         .from("invoices")
         .update({
           amount_paid: newAmountPaid,
@@ -279,7 +287,14 @@ export class InvoiceService {
           status: newStatus,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", invoiceId);
+        .eq("id", invoiceId)
+        .eq("business_id", businessId);
+
+      if (invoiceUpdateError) {
+        // Avoid leaving a payment recorded against an unchanged invoice.
+        await supabase.from("payments").delete().eq("id", payment.id);
+        throw new AppError(invoiceUpdateError.message, 500);
+      }
 
       return this.getById(invoiceId, businessId);
     }

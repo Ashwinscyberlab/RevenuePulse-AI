@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from "../../config/supabase";
 import { mockStore } from "../../mockData";
+import { AppError } from "../../middleware/error.middleware";
 import { productService } from "../products/product.service";
 
 export class DashboardService {
@@ -7,9 +8,9 @@ export class DashboardService {
     if (isSupabaseConfigured) {
       // Aggregate from Supabase
       const [
-        { count: customerCount },
-        { data: orders },
-        { data: invoices },
+        { count: customerCount, error: customersError },
+        { data: orders, error: ordersError },
+        { data: invoices, error: invoicesError },
         lowStockProducts,
       ] = await Promise.all([
         supabase
@@ -29,6 +30,12 @@ export class DashboardService {
           .is("deleted_at", null),
         productService.list(businessId, undefined, true),
       ]);
+
+      if (customersError || ordersError || invoicesError) {
+        const message =
+          customersError?.message || ordersError?.message || invoicesError?.message;
+        throw new AppError(`Failed to load dashboard summary: ${message}`, 500);
+      }
 
       const orderList = orders || [];
       const invoiceList = invoices || [];
@@ -64,7 +71,9 @@ export class DashboardService {
       (p) => p.business_id === businessId && !p.deleted_at && p.stock_quantity <= p.min_stock_level
     );
 
-    const totalRevenue = invoices.reduce((sum, i) => sum + Number(i.amount_paid || 0), 0);
+    const totalRevenue = invoices
+      .filter((i) => i.status === "paid" || i.status === "partially_paid")
+      .reduce((sum, i) => sum + Number(i.amount_paid || 0), 0);
     const pendingOrders = orders.filter((o) => o.status === "draft" || o.status === "processing").length;
     const unpaidInvoices = invoices.filter((i) => i.status !== "paid" && i.status !== "cancelled").length;
     const outstandingBalance = invoices

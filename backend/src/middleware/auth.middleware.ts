@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { supabase, isSupabaseConfigured } from "../config/supabase";
+import { supabase, supabaseAuth, isSupabaseConfigured } from "../config/supabase";
 import { sendError } from "../utils/response";
 
 export interface AuthenticatedUser {
@@ -49,7 +49,7 @@ export async function authMiddleware(
 
     const token = authHeader.replace(/^Bearer\s+/i, "");
 
-    const { data: { user }, error } = await supabase.auth.getUser(token);
+    const { data: { user }, error } = await supabaseAuth.auth.getUser(token);
 
     if (error || !user) {
       sendError(res, "Invalid or expired session token", 401, "UNAUTHORIZED");
@@ -64,8 +64,9 @@ export async function authMiddleware(
     // Determine business membership
     let query = supabase
       .from("business_members")
-      .select("business_id, role")
-      .eq("user_id", user.id);
+      .select("business_id, role, business:businesses(id, deleted_at)")
+      .eq("user_id", user.id)
+      .order("created_at", { ascending: true });
 
     if (headerBusinessId) {
       query = query.eq("business_id", headerBusinessId);
@@ -73,15 +74,35 @@ export async function authMiddleware(
 
     const { data: members, error: memberError } = await query;
 
-    if (memberError || !members || members.length === 0) {
+    if (memberError) {
+      sendError(res, "Failed to verify business membership", 500, "AUTH_ERROR");
+      return;
+    }
+
+    const activeMembers = (members || []).filter(
+      (member: any) => member.business && !member.business.deleted_at
+    );
+
+    if (activeMembers.length === 0) {
+      // Never trust a client-supplied business id the user does not belong to.
+      if (headerBusinessId) {
+        sendError(
+          res,
+          "You are not a member of the requested business workspace",
+          403,
+          "FORBIDDEN_BUSINESS"
+        );
+        return;
+      }
+
       // User is logged in but hasn't joined/created a business workspace
-      req.businessId = headerBusinessId || undefined;
+      req.businessId = undefined;
       req.userRole = undefined;
       return next();
     }
 
-    req.businessId = members[0].business_id;
-    req.userRole = members[0].role;
+    req.businessId = activeMembers[0].business_id;
+    req.userRole = activeMembers[0].role;
 
     next();
   } catch (err: any) {
@@ -105,3 +126,31 @@ export function requireBusiness(
   }
   next();
 }
+
+export function requireBusinessRole(allowedRoles: string[]) {
+  return (req: Request, res: Response, next: NextFunction): void => {
+    if (!req.businessId) {
+      sendError(
+        res,
+        "No active business workspace found. Please select or create a business.",
+        403,
+        "NO_BUSINESS_WORKSPACE"
+      );
+      return;
+    }
+
+    if (!req.userRole || !allowedRoles.includes(req.userRole)) {
+      sendError(
+        res,
+        "You do not have permission to perform this action",
+        403,
+        "FORBIDDEN_ROLE"
+      );
+      return;
+    }
+
+    next();
+  };
+}
+
+export const requireBusinessAdmin = requireBusinessRole(["owner", "admin"]);

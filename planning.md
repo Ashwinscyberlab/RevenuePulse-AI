@@ -15,6 +15,7 @@ BUSINESS OWNER (Browser / Mobile)
 │   FRONTEND — Next.js + TypeScript   │
 │   App Router · Tailwind · shadcn/ui │
 │                                     │
+│  Login & Auth · Session Guard       │
 │  Dashboard · Customers · Enquiries  │
 │  Orders · Inventory · Invoices      │
 │  AI Assistant · Reports · Settings  │
@@ -47,6 +48,12 @@ BUSINESS OWNER (Browser / Mobile)
 ## 2. Core Business Workflow
 
 ```
+User Authentication (Email / Password / Demo Access)
+      │
+      ▼
+Session Guard & Workspace Initialization
+      │
+      ▼
 Customer Enquiry
       │
       ▼
@@ -167,7 +174,7 @@ CREATE INDEX ON order_items (order_id);
 
 | Module | Endpoints |
 |--------|-----------|
-| Auth | `GET /api/auth/me` |
+| Auth | `GET /api/auth/me`, `POST /api/auth/businesses`, Client session validation |
 | Customers | `GET/POST /api/customers`, `GET/PUT/DELETE /api/customers/:id` |
 | Enquiries | `GET/POST /api/enquiries`, `PATCH /api/enquiries/:id/status` |
 | Orders | `GET/POST /api/orders`, `POST /api/orders/:id/confirm` |
@@ -237,33 +244,50 @@ backend/
 frontend/
 └── src/
     ├── app/
-    │   ├── (auth)/
-    │   │   ├── login/
-    │   │   └── register/
-    │   └── (dashboard)/
-    │       ├── dashboard/       ← build as static mockup first!
-    │       ├── customers/
-    │       ├── enquiries/
-    │       ├── orders/
-    │       ├── inventory/
-    │       ├── invoices/
-    │       ├── ai-assistant/
-    │       └── settings/
+    │   ├── login/               ← Dedicated Login & Auth Page (Credentials, Demo fill, Session guard)
+    │   │   └── page.tsx
+    │   ├── layout.tsx           ← Root app shell with Geist fonts & providers
+    │   └── page.tsx             ← Protected Dashboard (Session guard, live KPIs, charts & operations)
     │
     ├── components/
-    │   ├── ui/                  ← shadcn/ui components
-    │   ├── layout/              ← sidebar, header, shell
-    │   ├── dashboard/           ← stat cards, charts
-    │   └── forms/               ← shared form components
+    │   ├── DribbbleSidebar.tsx  ← Main navigation with active tabs and Sign Out menu
+    │   ├── DribbbleHeader.tsx   ← Global search and Quick Actions
+    │   ├── MetricCardsRow.tsx   ← 6 top KPI cards (Revenue, Orders, Low Stock, etc.)
+    │   ├── MiddleChartsRow.tsx  ← Revenue Donut, Acquisition Funnel, Health Score
+    │   ├── BottomWidgetsRow.tsx ← Acquisition Channels, Live Operations, AI Insight
+    │   ├── AccountsRiskTable.tsx← Risk Tracker and customer order triggers
+    │   ├── AIAssistantDrawer.tsx← AI Assistant drawer
+    │   └── modals/              ← Customer, Order, Product, Invoice, Enquiry modals
     │
     ├── hooks/
-    │   └── useApi.ts            ← shared fetch hook (token + error handling)
+    │   └── useApi.ts            ← Shared fetch hook
     │
     ├── lib/
-    │   ├── supabase/            ← anon key client (browser only)
-    │   └── api.ts               ← typed API call functions
+    │   ├── api.ts               ← Typed API client with automatic token header
+    │   └── format.ts            ← Hydration-safe currency and date formatting
     │
-    └── types/                   ← shared TypeScript types (mirror backend)
+    └── types/                   ← Shared TypeScript definitions
+```
+
+### 7.1 Login & Authentication Flow Architecture
+
+```
+1. Access / (Root Route)
+   ├── Check localStorage.loggedIn === "true"
+   ├── If Logged In: Load dashboard data from /api/dashboard/summary and render UI
+   └── If Not Logged In: Render <LoginPage /> with onLogin callback
+
+2. Dedicated Route: /login
+   ├── Displays RevenuePulse AI Sign-In Card
+   ├── Supports Username or Email + Password
+   ├── Provides "Fill Demo Credentials" (owner@abcelectronics.com / admin123)
+   ├── On Submit: Sets localStorage.loggedIn = "true", localStorage.auth_user_email
+   └── Smoothly navigates to / (Root Dashboard)
+
+3. Sign Out Flow:
+   ├── Sidebar Profile menu → "Sign Out"
+   ├── Removes localStorage.loggedIn and session tokens
+   └── Returns user to the clean Login Page
 ```
 
 ---
@@ -617,7 +641,7 @@ This is your demo story. Everything else is secondary.
 ## 15. MVP Priority Checklist
 
 ### P0 — Must Have (Core MVP)
-- [ ] User registration & login
+- [x] User registration & login (Session guard, credentials login, demo access, sign-out)
 - [ ] Business workspace creation & management
 - [ ] Role-based permissions (Owner / Admin / Manager / Employee)
 - [ ] Customer CRUD with search & filter

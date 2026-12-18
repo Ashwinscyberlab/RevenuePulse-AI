@@ -2,6 +2,8 @@ import express from "express";
 import cors from "cors";
 import { errorMiddleware } from "./middleware/error.middleware";
 import { authMiddleware } from "./middleware/auth.middleware";
+import { authRateLimiter } from "./middleware/rateLimiter";
+import { authController } from "./modules/auth/auth.controller";
 
 import authRoutes from "./modules/auth/auth.routes";
 import customerRoutes from "./modules/customers/customer.routes";
@@ -33,6 +35,11 @@ app.get("/api/health", (req, res) => {
     service: "AI-Powered Business Management API",
   });
 });
+
+// Public login endpoint (accessible even with a stale/expired token)
+app.post("/api/auth/login", authRateLimiter, (req, res, next) =>
+  authController.login(req, res, next)
+);
 
 // Protect all /api routes with auth middleware
 app.use("/api", authMiddleware);

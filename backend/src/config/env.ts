@@ -13,6 +13,8 @@ const EnvSchema = z.object({
   OPENROUTER_MODEL: z.string().default("meta-llama/llama-3.3-70b-instruct"),
   USE_MOCK_AI: z.string().default("true"),
   FRONTEND_URL: z.string().default("http://localhost:3000"),
+  DEMO_LOGIN_USERNAME: z.string().default("admin"),
+  DEMO_LOGIN_EMAIL: z.string().default("owner@abcelectronics.com"),
 });
 
 const parsed = EnvSchema.safeParse(process.env);

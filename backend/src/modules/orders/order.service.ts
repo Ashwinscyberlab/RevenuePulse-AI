@@ -133,10 +133,13 @@ export class OrderService {
 
     if (isSupabaseConfigured) {
       // Get next order number
-      const { data: numData } = await supabase.rpc("generate_next_order_number", {
+      const { data: numData, error: numErr } = await supabase.rpc("generate_next_order_number", {
         p_business_id: businessId,
       });
-      const orderNumber = numData || `ORD-${Date.now().toString().slice(-5)}`;
+      if (numErr || !numData) {
+        throw new AppError(numErr?.message || "Failed to generate order number", 500);
+      }
+      const orderNumber = numData;
 
       const { data: newOrder, error: orderErr } = await supabase
         .from("orders")
@@ -179,8 +182,13 @@ export class OrderService {
     }
 
     // Mock store implementation
-    const count = mockStore.orders.filter((o) => o.business_id === businessId).length + 1;
-    const orderNumber = `ORD-${String(count).padStart(5, "0")}`;
+    const maxSeq = mockStore.orders
+      .filter((o) => o.business_id === businessId)
+      .reduce((max, o) => {
+        const digits = String(o.order_number || "").replace(/\D/g, "");
+        return Math.max(max, digits ? parseInt(digits, 10) : 0);
+      }, 0);
+    const orderNumber = `ORD-${String(maxSeq + 1).padStart(5, "0")}`;
     const newOrderId = "ord-" + Date.now();
 
     const newOrder = {

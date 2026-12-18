@@ -8,13 +8,28 @@ export const isSupabaseConfigured = Boolean(
   !env.SUPABASE_SERVICE_KEY.includes("dummy")
 );
 
+const authOptions = {
+  autoRefreshToken: false,
+  persistSession: false,
+  detectSessionInUrl: false,
+};
+
+// Data queries always run with the service-role key. Pinning the token prevents
+// Supabase Auth operations from overriding database requests with a user JWT.
 export const supabase = createClient(
   env.SUPABASE_URL,
   env.SUPABASE_SERVICE_KEY,
   {
-    auth: {
-      autoRefreshToken: false,
-      persistSession: false,
-    },
+    accessToken: async () => env.SUPABASE_SERVICE_KEY,
+    auth: authOptions,
+  }
+);
+
+// Dedicated client for Supabase Auth operations (sign-in, token verification).
+export const supabaseAuth = createClient(
+  env.SUPABASE_URL,
+  env.SUPABASE_SERVICE_KEY,
+  {
+    auth: authOptions,
   }
 );
