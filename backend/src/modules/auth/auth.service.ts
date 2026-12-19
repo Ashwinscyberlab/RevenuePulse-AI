@@ -1,5 +1,5 @@
 import { supabase, supabaseAuth, isSupabaseConfigured } from "../../config/supabase";
-import { env } from "../../config/env";
+import { env, isProductionEnvironment } from "../../config/env";
 import { mockStore } from "../../mockData";
 import { DEV_DEFAULT_USER_ID } from "../../middleware/auth.middleware";
 import { AppError } from "../../middleware/error.middleware";
@@ -88,7 +88,7 @@ export class AuthService {
     }
 
     // Local development mock login (never available in production)
-    if (env.NODE_ENV === "production") {
+    if (isProductionEnvironment) {
       throw new AppError("Authentication is not configured", 503, "AUTH_NOT_CONFIGURED");
     }
 
@@ -157,7 +157,11 @@ export class AuthService {
       };
     }
 
-    // Mock
+    // Mock (local development only)
+    if (isProductionEnvironment) {
+      throw new AppError("Authentication is not configured", 503, "AUTH_NOT_CONFIGURED");
+    }
+
     availableBusinesses = mockStore.businesses.map((b) => ({
       ...b,
       userRole: "owner",
@@ -222,6 +226,10 @@ export class AuthService {
       return { ...biz, userRole: "owner" };
     }
 
+    if (isProductionEnvironment) {
+      throw new AppError("Authentication is not configured", 503, "AUTH_NOT_CONFIGURED");
+    }
+
     const newBiz = {
       id: "biz-" + Date.now(),
       name: dto.name,
@@ -267,6 +275,10 @@ export class AuthService {
 
       if (error || !data) throw new AppError(error?.message || "Business not found", 404);
       return data;
+    }
+
+    if (isProductionEnvironment) {
+      throw new AppError("Authentication is not configured", 503, "AUTH_NOT_CONFIGURED");
     }
 
     const idx = mockStore.businesses.findIndex((b) => b.id === businessId);

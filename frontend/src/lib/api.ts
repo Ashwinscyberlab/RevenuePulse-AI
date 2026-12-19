@@ -1,4 +1,34 @@
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001/api";
+const LOCAL_API_URL = "http://localhost:3001/api";
+
+function normalizeApiBaseUrl(raw: string): string {
+  const trimmed = raw.trim().replace(/\/+$/, "");
+  if (!trimmed) return "";
+  return /\/api$/i.test(trimmed) ? trimmed : `${trimmed}/api`;
+}
+
+function resolveApiBaseUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_API_URL;
+  if (configured && configured.trim()) {
+    return normalizeApiBaseUrl(configured);
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    return LOCAL_API_URL;
+  }
+
+  if (typeof window !== "undefined") {
+    return "/api";
+  }
+
+  const vercelHost = process.env.VERCEL_URL || process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  if (vercelHost) {
+    return normalizeApiBaseUrl(`https://${vercelHost}`);
+  }
+
+  return LOCAL_API_URL;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 export interface Customer {
   id: string;
@@ -350,10 +380,11 @@ export async function apiRequest<T = unknown>(
   try {
     data = (await response.json()) as ApiResponse<T>;
   } catch {
-    throw new ApiError(
-      `Unexpected response from server (${response.status})`,
-      response.status
-    );
+    const message =
+      response.status === 404
+        ? `Unexpected response from server (${response.status}). Check that NEXT_PUBLIC_API_URL points to your deployed backend and includes the /api prefix.`
+        : `Unexpected response from server (${response.status})`;
+    throw new ApiError(message, response.status);
   }
 
   if (!response.ok || !data.success) {

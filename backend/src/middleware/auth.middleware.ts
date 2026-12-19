@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction } from "express";
 import { supabase, supabaseAuth, isSupabaseConfigured } from "../config/supabase";
+import { isProductionEnvironment } from "../config/env";
 import { sendError } from "../utils/response";
 
 export interface AuthenticatedUser {
@@ -30,24 +31,41 @@ export async function authMiddleware(
   try {
     const authHeader = req.headers.authorization;
     const headerBusinessId = req.headers["x-business-id"] as string;
+    const isDevToken = authHeader === "Bearer dev-token";
 
-    // Development bypass if Supabase is not yet configured or dev token passed
-    if (!isSupabaseConfigured || authHeader === "Bearer dev-token" || !authHeader) {
-      if (process.env.NODE_ENV !== "production") {
-        req.user = {
-          id: DEV_DEFAULT_USER_ID,
-          email: "owner@electronics-store.com",
-          role: "owner",
-        };
-        req.businessId = headerBusinessId || DEV_DEFAULT_BUSINESS_ID;
-        req.userRole = "owner";
-        return next();
-      }
+    // Development-only bypass. Mock authentication is never available in production,
+    // including Vercel preview/production deployments that leave NODE_ENV unset.
+    if (!isProductionEnvironment && (!isSupabaseConfigured || isDevToken || !authHeader)) {
+      req.user = {
+        id: DEV_DEFAULT_USER_ID,
+        email: "owner@electronics-store.com",
+        role: "owner",
+      };
+      req.businessId = headerBusinessId || DEV_DEFAULT_BUSINESS_ID;
+      req.userRole = "owner";
+      return next();
+    }
+
+    if (!isSupabaseConfigured) {
+      sendError(
+        res,
+        "Authentication service is not configured. Set SUPABASE_URL and SUPABASE_SERVICE_KEY.",
+        503,
+        "AUTH_NOT_CONFIGURED"
+      );
+      return;
+    }
+
+    if (!authHeader) {
       sendError(res, "Missing or invalid authorization token", 401, "UNAUTHORIZED");
       return;
     }
 
     const token = authHeader.replace(/^Bearer\s+/i, "");
+    if (!token || token === "dev-token") {
+      sendError(res, "Invalid or expired session token", 401, "UNAUTHORIZED");
+      return;
+    }
 
     const { data: { user }, error } = await supabaseAuth.auth.getUser(token);
 

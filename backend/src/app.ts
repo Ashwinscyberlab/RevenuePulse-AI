@@ -17,6 +17,8 @@ import aiRoutes from "./modules/ai/ai.routes";
 
 const app = express();
 
+app.set("trust proxy", 1);
+
 // Middlewares
 app.use(
   cors({

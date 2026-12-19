@@ -26,3 +26,8 @@ if (!parsed.success) {
 }
 
 export const env = parsed.data;
+
+export const isProductionEnvironment =
+  env.NODE_ENV === "production" ||
+  process.env.VERCEL_ENV === "production" ||
+  process.env.VERCEL_ENV === "preview";

@@ -5,7 +5,8 @@ export const isSupabaseConfigured = Boolean(
   env.SUPABASE_URL &&
   !env.SUPABASE_URL.includes("your-project") &&
   env.SUPABASE_SERVICE_KEY &&
-  !env.SUPABASE_SERVICE_KEY.includes("dummy")
+  !env.SUPABASE_SERVICE_KEY.includes("dummy") &&
+  !env.SUPABASE_SERVICE_KEY.includes("your-supabase")
 );
 
 const authOptions = {
