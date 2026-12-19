@@ -4,7 +4,7 @@ AI-powered business management and analytics for small and medium-sized business
 RevenuePulse AI brings customer management, enquiries, inventory, orders, billing, payments and business analytics into a single multi-tenant web application. It helps business owners manage daily operations and make better-informed decisions with AI-assisted insights.
 Live demo
 🚀 View Live Application
-https://revenue-pulse-ai-fnr7.vercel.app
+https://revenue-pulse-ai-fnr7.vercel.app/dashboard
 <img width="1357" height="627" alt="image" src="https://github.com/user-attachments/assets/b0899908-8d18-433c-a5bb-89046f4ce4eb" />
 
 <img width="1132" height="502" alt="image" src="https://github.com/user-attachments/assets/eaf9455b-054b-474a-b53c-1812a51a037b" />
@@ -93,14 +93,15 @@ Environment and Security
 - Use authenticated, business-scoped requests and Supabase Row Level Security (RLS).
 - Disable mock authentication and database fallbacks in production.
 - Use synthetic data for public screenshots and demonstrations.
-Deployment
+    Deployment
 1. Import the GitHub repository into Vercel twice.
 2. Configure the backend project with the backend root directory and Express preset.
 3. Configure the frontend project with the frontend root directory and Next.js preset.
 4. Set the backend's required secrets and the frontend's production API URL.
 5. Configure CORS and Supabase authentication URLs for the production frontend.
 6. Deploy and verify authentication, workspace isolation and business workflows.
-Future Enhancements
+
+   Future Enhancements
 - WhatsApp Business integration
 - Automated customer notifications
 - Supplier management
